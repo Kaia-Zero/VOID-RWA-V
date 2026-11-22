@@ -153,8 +153,21 @@ const checkCsrf = (req, res, next) => {
 };
 
 // ================= หน้าเว็บ (UI) =================
+// พื้นหลังวิดีโอ: วางไฟล์ bg.mp4 (หรือ .webm / .mov) ไว้โฟลเดอร์เดียวกับ server.js
+// หรือตั้ง BG_VIDEO_URL เป็นลิงก์วิดีโอ (https://...) ถ้าไม่มีทั้งสองอย่างจะใช้พื้นหลังแอนิเมชัน
+const BG_VIDEO_FILE = ['mp4', 'webm', 'mov']
+    .map(e => path.join(__dirname, `bg.${e}`))
+    .find(f => fs.existsSync(f));
+const BG_VIDEO_SRC = BG_VIDEO_FILE ? '/bg-video'
+    : (/^https?:\/\//i.test(process.env.BG_VIDEO_URL || '') ? process.env.BG_VIDEO_URL : '');
+const BG_HTML = `<div class="bg${BG_VIDEO_SRC ? ' has-video' : ''}" aria-hidden="true">${
+    BG_VIDEO_SRC
+        ? `<video src="${esc(BG_VIDEO_SRC)}" autoplay muted loop playsinline preload="auto"></video>`
+        : '<i></i><i></i><i></i>'
+}</div>`;
+
 const CSS = `
-:root{--bg:#1a1727;--surface:#231f33;--raised:#2c2740;--line:#3d3757;--ink:#ece9f6;--mut:#a29cbd;--ac:#9b8cff;--ac-ink:#17122e;--red:#f0687f;--ok:#62d6a6;
+:root{--bg:#000;--surface:rgba(12,12,12,.74);--raised:rgba(255,255,255,.08);--line:rgba(255,255,255,.16);--ink:#fff;--mut:#a3a3a3;--ac:#fff;--ac-ink:#000;--red:#ff6b6b;--ok:#fff;
 --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;--sans:'IBM Plex Sans Thai','Segoe UI',Tahoma,sans-serif}
 *{box-sizing:border-box}
 html{background:var(--bg);color-scheme:dark}
@@ -169,31 +182,50 @@ h1,h2{margin:0;font-weight:600}
 .b:hover{border-color:var(--mut)}
 .b-sm{padding:6px 11px;font-size:13px;border-radius:8px}
 .b-ac{background:var(--ac);border-color:var(--ac);color:var(--ac-ink);font-weight:600}
-.b-ac:hover{background:#b3a8ff;border-color:#b3a8ff}
+.b-ac:focus-visible{outline-color:#fff;outline-offset:3px}
+.b-ac:hover{background:#e2e2e2;border-color:#e2e2e2}
 .b-ghost{background:transparent}
-.b-red{background:transparent;color:var(--red);border-color:rgba(240,104,127,.45)}
-.b-red:hover{background:rgba(240,104,127,.12);border-color:var(--red)}
+.b-red{background:transparent;color:var(--red);border-color:rgba(255,107,107,.45)}
+.b-red:hover{background:rgba(255,107,107,.12);border-color:var(--red)}
 .b-full{display:flex;width:100%}
 .lbl{display:block;margin:0 0 6px;color:var(--mut);font-size:14px}
-input[type=text],input[type=password],input[type=search],textarea{width:100%;padding:11px 13px;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--ink);font:14px/1.6 var(--mono);outline:none;margin-bottom:14px;transition:border-color .15s}
+input[type=text],input[type=password],input[type=search],textarea{width:100%;padding:11px 13px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:10px;color:var(--ink);font:14px/1.6 var(--mono);outline:none;margin-bottom:14px;transition:border-color .15s}
 input[type=password]{font-family:var(--sans);font-size:16px}
 input:focus,textarea:focus{border-color:var(--ac)}
 input[readonly]{opacity:.6}
 textarea{min-height:340px;resize:vertical;white-space:pre;overflow:auto;tab-size:4}
-::placeholder{color:#6f6990}
+::placeholder{color:#6b6b6b}
 
 /* ---------- ตราโลโก้ ---------- */
-.mark{display:inline-block;width:24px;height:24px;border-radius:50%;flex:none;background:radial-gradient(circle,var(--bg) 0 48%,transparent 50%),conic-gradient(from 200deg,#9b8cff,#5b8cff,#c77dff,#9b8cff)}
+.mark{display:inline-block;width:24px;height:24px;border-radius:50%;flex:none;background:radial-gradient(circle,var(--bg) 0 48%,transparent 50%),conic-gradient(from 200deg,#fff,#6e6e6e,#d6d6d6,#fff)}
+
+/* ---------- พื้นหลัง ---------- */
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:#000}
+.bg::before{content:'';position:absolute;inset:-48px;background-image:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px);background-size:48px 48px;-webkit-mask-image:radial-gradient(ellipse at 50% 40%,#000 25%,transparent 78%);mask-image:radial-gradient(ellipse at 50% 40%,#000 25%,transparent 78%);animation:grid 24s linear infinite}
+@keyframes grid{to{transform:translate(48px,48px)}}
+.bg i{position:absolute;width:60vmax;height:60vmax;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.16),transparent 62%);will-change:transform}
+.bg i:nth-child(1){top:-25vmax;left:-15vmax;animation:d1 26s ease-in-out infinite alternate}
+.bg i:nth-child(2){bottom:-30vmax;right:-20vmax;animation:d2 32s ease-in-out infinite alternate}
+.bg i:nth-child(3){top:30%;left:45%;width:36vmax;height:36vmax;opacity:.7;animation:d3 22s ease-in-out infinite alternate}
+@keyframes d1{to{transform:translate(28vmax,18vmax) scale(1.15)}}
+@keyframes d2{to{transform:translate(-26vmax,-16vmax) scale(.9)}}
+@keyframes d3{to{transform:translate(-30vmax,12vmax) scale(1.3)}}
+.bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.05);opacity:.6}
+.bg::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,.2),rgba(0,0,0,.7))}
+.bg.has-video::before,.bg.has-video i{display:none}
+@media (prefers-reduced-motion:reduce){.bg video{display:none}.bg.has-video::before{display:block}}
 
 /* ---------- หน้าแรก / บล็อก / ล็อกอิน ---------- */
 .center{display:flex;justify-content:center;align-items:center;min-height:100vh;padding:20px}
 .hero{display:grid;justify-items:center;gap:16px;text-align:center}
 .stage{position:relative;display:grid;place-items:center;width:min(78vw,400px);aspect-ratio:1}
-.orb{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#0e0c17 0 62%,transparent 64%),conic-gradient(from 0deg,#9b8cff,#5b8cff,#c77dff,#9b8cff);box-shadow:0 0 100px rgba(155,140,255,.25);animation:spin 36s linear infinite}
+.orb{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#000 0 62%,transparent 64%),conic-gradient(from 0deg,#fff,#6e6e6e,#d6d6d6,#fff);box-shadow:0 0 110px rgba(255,255,255,.18);animation:spin 36s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .hero-title{position:relative;font-size:clamp(44px,13vw,80px);font-weight:700;line-height:1.02;letter-spacing:.06em}
 .badge{display:inline-flex;align-items:center;gap:9px;padding:6px 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:14px}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.dot{width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 10px #fff;animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.card,.panel,.badge{-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .card{width:100%;max-width:380px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:30px 26px}
 .card .mark{width:40px;height:40px;margin-bottom:14px}
 .card h1{font-size:22px;margin-bottom:4px}
@@ -225,11 +257,11 @@ textarea{min-height:340px;resize:vertical;white-space:pre;overflow:auto;tab-size
 .empty{padding:26px 16px;text-align:center;color:var(--mut);font-size:14px}
 .foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .foot .actions{margin:0}
-.drop{padding:18px;margin-bottom:14px;border:1px dashed var(--line);border-radius:10px;background:var(--bg);color:var(--mut);font-size:14px}
+.drop{padding:18px;margin-bottom:14px;border:1px dashed var(--line);border-radius:10px;background:rgba(0,0,0,.45);color:var(--mut);font-size:14px}
 .drop input{width:100%;color:var(--mut)}
 .toast{padding:11px 14px;border-radius:10px;margin:0 0 18px;font-weight:500;border:1px solid;transition:opacity .6s}
-.toast.ok{background:rgba(98,214,166,.1);border-color:rgba(98,214,166,.5);color:var(--ok)}
-.toast.err{background:rgba(240,104,127,.1);border-color:rgba(240,104,127,.5);color:var(--red)}
+.toast.ok{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.4);color:#fff}
+.toast.err{background:rgba(255,107,107,.1);border-color:rgba(255,107,107,.5);color:var(--red)}
 @media (max-width:860px){.grid{grid-template-columns:1fr}.files{max-height:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 `;
@@ -243,7 +275,7 @@ const page = (title, body, script = '') => `<!DOCTYPE html>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>${CSS}</style></head>
-<body>${body}${script ? `<script>${script}</script>` : ''}</body></html>`;
+<body>${BG_HTML}${body}${script ? `<script>${script}</script>` : ''}</body></html>`;
 
 const CLIENT_JS = `
 (function(){
@@ -312,13 +344,19 @@ app.get('/blocked-image', (req, res) => {
     res.sendFile(BLOCK_IMG);
 });
 
+app.get('/bg-video', (req, res) => {
+    if (!BG_VIDEO_FILE) return res.status(404).end();
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.sendFile(BG_VIDEO_FILE); // รองรับ Range อัตโนมัติ เล่น/ข้ามได้ลื่น
+});
+
 const deny = res => {
     res.status(404).set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     res.send(`<!DOCTYPE html><html><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>Error</title>
-<style>html,body{margin:0;height:100%;background:#1a1727;display:flex;align-items:center;justify-content:center}
-img{max-width:100%;max-height:100vh}p{color:#a29cbd;font:20px 'IBM Plex Sans Thai','Segoe UI',Tahoma,sans-serif;padding:20px;text-align:center}</style></head>
+<style>html,body{margin:0;height:100%;background:#000;display:flex;align-items:center;justify-content:center}
+img{max-width:100%;max-height:100vh}p{color:#a3a3a3;font:20px 'IBM Plex Sans Thai','Segoe UI',Tahoma,sans-serif;padding:20px;text-align:center}</style></head>
 <body>${BLOCK_IMG ? '<img src="/blocked-image" alt="">' : `<p>${esc(BLOCK_TEXT)}</p>`}</body></html>`);
 };
 
